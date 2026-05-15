@@ -1,0 +1,57 @@
+RETEP starter (CS4701): code + data paths
+==========================================
+
+1) Virtualenv (recommended)
+   cd /Users/bryanthwang/Desktop/CS4701
+   python3 -m venv .venv
+   source .venv/bin/activate
+   pip install -r requirements.txt
+
+2) Run without any real data (synthetic CSV)
+   python scripts/make_synthetic_data.py
+   python scripts/train_baseline.py
+   (optional) save only the logistic model as joblib:
+   python scripts/train_baseline.py --save-model data/interim/match_logreg.joblib
+
+3) Real public tabular data (Oracle's Elixir, etc.)
+   A) Save CSV from the browser (most reliable)
+      - Put the file under data/raw/ (or similar)
+      - python scripts/inspect_csv.py data/raw/your_file.csv --label <label_column>
+      - Set dataset.primary_csv in configs/default.yaml, then: python scripts/train_baseline.py
+   B) "Automatic" download (only when you have direct URLs)
+      - Many Oracle pages hide links behind JS, so scraping HTML alone is brittle.
+      - Browser DevTools → Network → filter "csv" → click download → copy request URL
+      - Copy data/raw/oracle_urls.example.txt to data/raw/oracle_urls.txt and paste one URL per line
+      - python scripts/download_oracles_elixir.py
+        (writes under data/raw/oracles_elixir/)
+
+4) Riot official API → match summary CSV
+   export RIOT_API_KEY="..."
+   (recommended) Fill recent match ids from your Riot ID:
+       python scripts/fetch_match_ids_by_riot_id.py --region americas --riot-id "Name#TAG" --out data/raw/match_ids.txt
+     Ranked solo/duo only: add --queue 420 (default is all queues)
+     Korea/Japan etc. usually use --region asia; NA uses americas.
+   (high elo) Collect many ranked-solo ids from Challenger ladder players (NA example; takes a while):
+       python scripts/collect_challenger_solo_match_ids.py --platform na1 --players 40 --target 400 --out data/raw/match_ids_challenger_na1.txt
+       python scripts/riot_matches_to_csv.py --region americas --match-ids-file data/raw/match_ids_challenger_na1.txt
+   Or edit data/raw/match_ids.txt manually: one match id per line (lines starting with # are ignored)
+   python scripts/riot_matches_to_csv.py --region americas --match-ids-file data/raw/match_ids.txt
+   python scripts/train_baseline.py --csv data/interim/riot_match_rows.csv
+   Debug: fetch one match as JSON:
+   python scripts/fetch_riot_match_example.py --region americas --match-id <MATCH_ID> --out data/raw/one.json
+
+5) Riot timeline → per-minute table + "as-if-live" curve
+   - Long-format per-minute CSV (many matches):
+       python scripts/riot_timeline_matches_to_csv.py --region americas --match-ids-file data/raw/match_ids.txt
+     Default output: data/interim/riot_per_minute.csv
+   - Train temporal snapshot logistic with time split by match id + save model:
+       python scripts/train_temporal_snapshot.py --csv data/interim/riot_per_minute.csv --save-model data/interim/temporal_logreg.joblib
+   - Per-minute P(blue win) curve for one match:
+       python scripts/as_if_live_curve.py --model data/interim/temporal_logreg.joblib --match-id <MATCH_ID> --region americas
+     Or from an existing per-minute CSV:
+       python scripts/as_if_live_curve.py --model data/interim/temporal_logreg.joblib --match-id <MATCH_ID> --per-minute-csv data/interim/riot_per_minute.csv
+
+6) Broadcast HUD OCR (Tesseract)
+   - macOS example: brew install tesseract
+   - Copy configs/hud_rois.example.yaml and edit ROIs for your broadcast resolution (or make a new yaml)
+   - python scripts/run_hud_ocr.py --image path/to/frame.png --rois configs/hud_rois.example.yaml --json

@@ -1,0 +1,27 @@
+paths:
+  synthetic_csv: data/interim/synthetic_team_games.csv
+  raw_dir: data/raw
+
+dataset:
+  # After you download Oracle's Elixir (or other) CSVs into data/raw/, set filename here.
+  primary_csv: null
+
+columns:
+  id:
+    - gameid
+    - game_id
+    - matchid
+  label:
+    - result
+    - blue_win
+    - y
+  time:
+    - date
+    - gamedate
+
+model:
+  random_state: 42
+  temporal_split:
+    train: 0.70
+    val: 0.15
+    test: 0.15
