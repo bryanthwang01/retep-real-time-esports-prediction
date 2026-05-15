@@ -52,6 +52,17 @@ RETEP starter (CS4701): code + data paths
        python scripts/as_if_live_curve.py --model data/interim/temporal_logreg.joblib --match-id <MATCH_ID> --per-minute-csv data/interim/riot_per_minute.csv
 
 6) Broadcast HUD OCR (Tesseract)
-   - macOS example: brew install tesseract
-   - Copy configs/hud_rois.example.yaml and edit ROIs for your broadcast resolution (or make a new yaml)
-   - python scripts/run_hud_ocr.py --image path/to/frame.png --rois configs/hud_rois.example.yaml --json
+   - Install Python deps: pip install -r requirements.txt
+   - Install the system Tesseract binary:
+       Windows: install from https://github.com/UB-Mannheim/tesseract/wiki and add tesseract.exe to PATH
+       macOS: brew install tesseract
+       Ubuntu/Debian: sudo apt-get install tesseract-ocr
+   - Tune normalized ROIs in configs/ocr_regions_default.json for your screenshot layout.
+   - Batch screenshots/frames:
+       python scripts/run_ocr.py --input_dir data/screenshots --output data/interim/ocr_features.csv --regions configs/ocr_regions_default.json --backend tesseract
+   - Save raw and preprocessed debug crops while tuning:
+       python scripts/run_ocr.py --input_dir data/screenshots --output data/interim/ocr_features.csv --save_debug_crops data/interim/debug_ocr_crops
+   - Single-image compatibility command:
+       python scripts/run_hud_ocr.py --image path/to/frame.png --rois configs/ocr_regions_default.json --json
+   - Evaluate against manual labels:
+       python scripts/evaluate_ocr.py --pred data/interim/ocr_features.csv --labels data/ocr_labels.csv

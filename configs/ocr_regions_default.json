@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "description": "Editable normalized OCR regions for a typical 16:9 League of Legends broadcast HUD. Coordinates are fractions of image width/height. Tune these on your own screenshots.",
+  "regions": {
+    "game_clock": {
+      "x1": 0.483,
+      "y1": 0.047,
+      "x2": 0.517,
+      "y2": 0.075,
+      "preset": "clock",
+      "mode": "clock",
+      "whitelist": "0123456789:OIl.|.",
+      "psm": 7
+    },
+    "score_kills": {
+      "x1": 0.447,
+      "y1": 0.017,
+      "x2": 0.553,
+      "y2": 0.052,
+      "preset": "digits",
+      "mode": "kills",
+      "whitelist": "0123456789-/",
+      "psm": 7
+    },
+    "blue_gold": {
+      "x1": 0.358,
+      "y1": 0.018,
+      "x2": 0.414,
+      "y2": 0.052,
+      "preset": "gold",
+      "mode": "gold",
+      "whitelist": "0123456789.,Kk",
+      "psm": 7
+    },
+    "red_gold": {
+      "x1": 0.586,
+      "y1": 0.018,
+      "x2": 0.642,
+      "y2": 0.052,
+      "preset": "gold",
+      "mode": "gold",
+      "whitelist": "0123456789.,Kk",
+      "psm": 7
+    },
+    "blue_towers": {
+      "x1": 0.423,
+      "y1": 0.018,
+      "x2": 0.445,
+      "y2": 0.052,
+      "preset": "digits",
+      "mode": "count",
+      "whitelist": "0123456789",
+      "psm": 10
+    },
+    "red_towers": {
+      "x1": 0.555,
+      "y1": 0.018,
+      "x2": 0.577,
+      "y2": 0.052,
+      "preset": "digits",
+      "mode": "count",
+      "whitelist": "0123456789",
+      "psm": 10
+    },
+    "blue_dragons": {
+      "x1": 0.278,
+      "y1": 0.018,
+      "x2": 0.330,
+      "y2": 0.052,
+      "preset": "digits",
+      "mode": "count",
+      "whitelist": "0123456789",
+      "psm": 7
+    },
+    "red_dragons": {
+      "x1": 0.670,
+      "y1": 0.018,
+      "x2": 0.722,
+      "y2": 0.052,
+      "preset": "digits",
+      "mode": "count",
+      "whitelist": "0123456789",
+      "psm": 7
+    }
+  }
+}
