@@ -18,48 +18,30 @@ The default OCR backend uses `pytesseract`, which also needs the system Tesserac
 
 `easyocr` is optionally supported with `--backend easyocr` if you install it separately.
 
-## Run OCR On A Folder
+## OCR Workflow
+
+### 1. Run OCR
 
 ```bash
 python scripts/run_ocr.py \
-  --input_dir data/screenshots \
+  --input_dir data/screenshots_labeled \
   --output data/interim/ocr_features.csv \
   --regions configs/ocr_regions_default.json \
-  --backend tesseract
+  --backend tesseract \
+  --save_debug_crops data/interim/debug_ocr_crops
 ```
 
 The script recursively processes `.png`, `.jpg`, `.jpeg`, and `.webp` files. Output can be `.csv`, `.json`, `.jsonl`, or `.parquet`.
 
 Important output columns include `image_path`, `match_id`, `frame_time_seconds`, `game_clock_seconds`, `blue_team_kills`, `red_team_kills`, `blue_gold`, `red_gold`, objective/tower counts, per-field confidence columns, `raw_<region>` debug text, `parse_status`, and `error`.
 
-## Tune Regions
-
-Edit `configs/ocr_regions_default.json`. Region coordinates are normalized fractions of image width/height:
-
-```json
-"game_clock": {"x1": 0.483, "y1": 0.047, "x2": 0.517, "y2": 0.075}
-```
-
-This makes the same config scale across 720p, 1080p, and similar 16:9 captures, but broadcast overlays vary. Start by tuning `game_clock` and `score_kills`, then add gold/objective regions.
-
-Save debug crops while tuning:
-
-```bash
-python scripts/run_ocr.py \
-  --input_dir data/screenshots \
-  --output data/interim/ocr_features.csv \
-  --save_debug_crops data/interim/debug_ocr_crops
-```
-
-Each image gets raw and preprocessed crops per region.
-
-## Evaluate OCR
+### 2. Evaluate OCR
 
 Create a small manual label CSV with `image_path` and any fields you want to check, for example:
 
 ```csv
 image_path,game_clock_seconds,blue_team_kills,red_team_kills,blue_gold,red_gold
-frame_001.png,754,5,8,12300,14100
+frame_001.png,120,0,0,3800,4000
 ```
 
 Then run:
@@ -72,9 +54,79 @@ python scripts/evaluate_ocr.py \
 
 The evaluator reports exact match accuracy, mean absolute error, parse failure rate, and worst failures for numeric fields.
 
+### 3. Build Clean Static Features
+
+```bash
+python scripts/build_ocr_features.py \
+  --ocr data/interim/ocr_features.csv \
+  --output data/interim/ocr_static_features.csv
+```
+
+If the screenshots are chronological frames from the same match, add temporal consistency checks:
+
+```bash
+python scripts/build_ocr_features.py \
+  --ocr data/interim/ocr_features.csv \
+  --output data/interim/ocr_static_features.csv \
+  --temporal_consistency
+```
+
+Use global `--temporal_consistency` only when all rows are from the same match/sequence. For mixed screenshots, group by a sequence column instead:
+
+```bash
+python scripts/build_ocr_features.py \
+  --ocr data/interim/ocr_features.csv \
+  --output data/interim/ocr_static_features.csv \
+  --sequence_col match_id
+```
+
+Optional outcome join:
+
+```bash
+python scripts/build_ocr_features.py \
+  --ocr data/interim/ocr_features.csv \
+  --outcomes data/ocr_outcomes.csv \
+  --output data/interim/ocr_static_features.csv
+```
+
+The feature builder preserves raw OCR columns and appends cleaned fields such as `game_clock_seconds_clean`, `blue_gold_clean`, `red_gold_clean`, `blue_team_kills_clean`, `red_team_kills_clean`, `gold_diff_clean`, `kill_diff_clean`, missingness indicators, `ocr_flags`, and `ocr_quality_score`. Temporal consistency is useful for same-match frame sequences because team gold and kills should be nondecreasing, but it should not be applied globally to mixed matches.
+
+### 4. Train Optional Static OCR Baseline
+
+```bash
+python scripts/train_ocr_static_baseline.py \
+  --features data/interim/ocr_static_features.csv \
+  --label blue_win
+```
+
+This baseline uses cleaned clock, gold, kill, missingness, and OCR quality features with a simple imputed/scaled logistic regression. Tiny labeled datasets are treated as sanity checks only.
+
+## Tune Regions
+
+Edit `configs/ocr_regions_default.json`. Region coordinates are normalized fractions of image width/height:
+
+```json
+"game_clock": {"x1": 0.483, "y1": 0.047, "x2": 0.517, "y2": 0.075}
+```
+
+This makes the same config scale across 720p, 1080p, and similar 16:9 captures, but broadcast overlays vary. The currently validated fields are mainly game clock, blue/red gold, and blue/red kills. Towers, objectives, and dragons are experimental and should not be required for baseline training yet.
+
+Save debug crops while tuning:
+
+```bash
+python scripts/run_ocr.py \
+  --input_dir data/screenshots \
+  --output data/interim/ocr_features.csv \
+  --save_debug_crops data/interim/debug_ocr_crops
+```
+
+Each image gets raw and preprocessed crops per region.
+
 ## ML Integration
 
-OCR output is intentionally tabular. Use the parsed columns directly for analysis, or convert them into temporal-style features with `retep.vision.feature_adapter.ocr_rows_to_temporal_features`. You still need labels such as `blue_win` or `result` before using the existing training scripts.
+OCR output is intentionally tabular. Use `scripts/build_ocr_features.py` for the static screenshot baseline table, or convert rows into temporal-style features with `retep.vision.feature_adapter.ocr_rows_to_temporal_features`. OCR features are noisier than Riot API features, but they demonstrate the screenshot-to-tabular bridge from visible broadcast HUD state.
+
+For ML evaluation with multiple frames from the same game, split by `match_id`, not by screenshot/frame, to avoid leakage.
 
 ## Limitations
 

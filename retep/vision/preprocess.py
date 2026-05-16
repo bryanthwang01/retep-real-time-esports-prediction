@@ -16,9 +16,9 @@ def preprocess_for_ocr(crop_bgr: np.ndarray, preset: str = "default") -> np.ndar
     Region-specific preprocessing for small HUD text.
 
     Presets are intentionally simple and tunable from config:
-    - clock: high contrast thresholding for white timer text.
-    - digits: similar treatment for small scoreboard numbers.
-    - gold: lighter thresholding to preserve decimal points and K/k.
+    - clock: grayscale, larger upscale, mild contrast; avoids harsh thresholding.
+    - digits: thresholding for small scoreboard numbers.
+    - gold: grayscale/upscale/mild contrast, no thresholding by default.
     - default: contrast-enhanced grayscale.
     """
     if crop_bgr.size == 0:
@@ -26,18 +26,20 @@ def preprocess_for_ocr(crop_bgr: np.ndarray, preset: str = "default") -> np.ndar
 
     preset = (preset or "default").lower()
     gray = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY)
-    gray = _upscale(gray, factor=3.0 if preset in {"clock", "digits", "gold"} else 2.0)
+    factor = 4.0 if preset == "clock" else 3.0 if preset in {"digits", "gold"} else 2.0
+    gray = _upscale(gray, factor=factor)
     gray = _contrast(gray)
 
-    if preset in {"clock", "digits"}:
+    if preset == "clock":
+        return _sharpen(cv2.medianBlur(gray, 3))
+    if preset == "digits":
         gray = cv2.GaussianBlur(gray, (3, 3), 0)
         return cv2.adaptiveThreshold(
             gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 31, 5
         )
     if preset == "gold":
-        gray = cv2.bilateralFilter(gray, 5, 35, 35)
-        _, thr = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-        return _sharpen(thr)
+        gray = cv2.bilateralFilter(gray, 3, 20, 20)
+        return _sharpen(gray)
     if preset == "threshold":
         _, thr = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
         return thr

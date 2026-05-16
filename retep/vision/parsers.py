@@ -38,19 +38,28 @@ def parse_kill_score(text: str | None) -> tuple[int, int] | None:
     return None
 
 
-def parse_int_count(text: str | None, *, max_value: int = 80) -> int | None:
+def parse_single_int(
+    text: str | None,
+    *,
+    min_value: int = 0,
+    max_value: int = 80,
+) -> int | None:
     if _has_unexpected_letters(text, allowed="oOiIlLsSbB"):
         return None
     cleaned = _normalize_ocr_text(text)
     if not cleaned:
         return None
-    match = re.search(r"\d{1,3}", cleaned)
-    if not match:
+    matches = re.findall(r"\d{1,3}", cleaned)
+    if len(matches) != 1:
         return None
-    value = int(match.group(0))
-    if 0 <= value <= max_value:
+    value = int(matches[0])
+    if min_value <= value <= max_value:
         return value
     return None
+
+
+def parse_int_count(text: str | None, *, max_value: int = 80) -> int | None:
+    return parse_single_int(text, min_value=0, max_value=max_value)
 
 
 def parse_gold(text: str | None) -> int | None:
@@ -60,9 +69,22 @@ def parse_gold(text: str | None) -> int | None:
     if not cleaned:
         return None
 
-    k_match = re.search(r"(\d{1,3}(?:\.\d{1,2})?)\s*k", cleaned)
-    if k_match:
-        value = int(round(float(k_match.group(1)) * 1000))
+    if "k" in cleaned:
+        k_match = re.fullmatch(r"(\d{1,3}(?:\.\d{1,2})?)k\.?", cleaned)
+        if not k_match:
+            return None
+        token = k_match.group(1)
+        if "." not in token and len(token) == 3:
+            numeric = float(f"{token[:2]}.{token[2]}")
+        else:
+            numeric = float(token)
+        value = int(round(numeric * 1000))
+        return value if _valid_gold(value) else None
+
+    decimal_match = re.search(r"\d{1,3}\.\d{1,2}", cleaned)
+    if decimal_match:
+        numeric = float(decimal_match.group(0))
+        value = int(round(numeric * 1000)) if numeric < 100 else int(round(numeric))
         return value if _valid_gold(value) else None
 
     number_text = re.sub(r"[^0-9]", "", cleaned)

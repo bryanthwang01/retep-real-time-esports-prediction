@@ -63,15 +63,17 @@ def _parse_normalized_regions(raw_regions: Any) -> dict[str, Region]:
     for name, spec in raw_regions.items():
         if not isinstance(spec, dict):
             raise ValueError(f"Region {name!r} must be a mapping")
+        mode = str(spec.get("mode", spec.get("type", "text")))
+        preset = str(spec.get("preset", "default"))
         region = Region(
             name=str(name),
             x1=_clamp01(float(spec["x1"])),
             y1=_clamp01(float(spec["y1"])),
             x2=_clamp01(float(spec["x2"])),
             y2=_clamp01(float(spec["y2"])),
-            preset=str(spec.get("preset", "default")),
-            mode=str(spec.get("mode", spec.get("type", "text"))),
-            whitelist=spec.get("whitelist"),
+            preset=preset,
+            mode=mode,
+            whitelist=spec.get("whitelist") or _default_whitelist(name=str(name), mode=mode, preset=preset),
             psm=int(spec.get("psm", 7)),
         )
         if region.x2 <= region.x1 or region.y2 <= region.y1:
@@ -114,8 +116,19 @@ def _legacy_mode_to_preset(mode: str) -> str:
 
 def _legacy_mode_to_whitelist(mode: str) -> str | None:
     if mode == "clock":
-        return "0123456789:OIl.|."
+        return "0123456789:"
     if mode == "digits":
+        return "0123456789"
+    return None
+
+
+def _default_whitelist(name: str, mode: str, preset: str) -> str | None:
+    key = " ".join([name, mode, preset]).lower()
+    if "clock" in key or "timer" in key:
+        return "0123456789:"
+    if "gold" in key:
+        return "0123456789.kK,"
+    if "kill" in key or "digit" in key or "count" in key or "tower" in key:
         return "0123456789"
     return None
 

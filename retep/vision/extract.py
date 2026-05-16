@@ -7,8 +7,15 @@ from typing import Iterable
 
 import cv2
 
-from retep.vision.backends import OCRBackend, create_backend
-from retep.vision.parsers import parse_field, parse_game_clock, parse_gold, parse_int_count, parse_kill_score
+from retep.vision.backends import OCRBackend, OCRResult, create_backend
+from retep.vision.parsers import (
+    parse_field,
+    parse_game_clock,
+    parse_gold,
+    parse_int_count,
+    parse_kill_score,
+    parse_single_int,
+)
 from retep.vision.preprocess import crop_region, preprocess_for_ocr, save_debug_crop
 from retep.vision.regions import Region, load_region_config, region_to_box
 
@@ -57,6 +64,7 @@ def extract_image(
             raise FileNotFoundError(f"Could not read image: {image_path}")
 
         height, width = image.shape[:2]
+        has_separate_kill_regions = _has_separate_kill_regions(regions)
         for name, region in regions.items():
             box = region_to_box(region, width, height)
             crop = crop_region(image, box)
@@ -66,9 +74,10 @@ def extract_image(
                 save_debug_crop(save_debug_crops / debug_stem / f"{name}_raw.png", crop)
                 save_debug_crop(save_debug_crops / debug_stem / f"{name}_proc.png", proc)
 
-            result = backend.read_text(proc, whitelist=region.whitelist, psm=region.psm)
-            record[f"raw_{name}"] = result.text
-            record[f"confidence_{name}"] = result.confidence
+            result = _read_region_text(backend, proc, name, region)
+            _record_raw_region(record, name, result.text, result.confidence)
+            if name.lower() in {"score_kills", "kills", "kill_score"} and has_separate_kill_regions:
+                continue
             _apply_parsed_region(record, name, result.text, result.confidence)
 
         missing = _missing_core_fields(record)
@@ -99,6 +108,8 @@ def _base_record(image_path: Path) -> dict[str, object]:
         "game_clock_confidence": None,
         "blue_team_kills_confidence": None,
         "red_team_kills_confidence": None,
+        "blue_team_kills_raw_text": "",
+        "red_team_kills_raw_text": "",
         "blue_gold_confidence": None,
         "red_gold_confidence": None,
         "blue_towers_confidence": None,
@@ -129,10 +140,10 @@ def _apply_parsed_region(
             record["blue_team_kills_confidence"] = confidence
             record["red_team_kills_confidence"] = confidence
     elif name in {"blue_team_kills", "blue_kills"}:
-        record["blue_team_kills"] = parsed if isinstance(parsed, int) else parse_int_count(raw_text)
+        record["blue_team_kills"] = parsed if isinstance(parsed, int) else parse_single_int(raw_text)
         record["blue_team_kills_confidence"] = confidence
     elif name in {"red_team_kills", "red_kills"}:
-        record["red_team_kills"] = parsed if isinstance(parsed, int) else parse_int_count(raw_text)
+        record["red_team_kills"] = parsed if isinstance(parsed, int) else parse_single_int(raw_text)
         record["red_team_kills_confidence"] = confidence
     elif name == "gold":
         golds = _parse_pair(raw_text, parser=parse_gold)
@@ -201,6 +212,69 @@ def _missing_core_fields(record: dict[str, object]) -> list[str]:
         for field in ("game_clock_seconds", "blue_team_kills", "red_team_kills")
         if record.get(field) is None
     ]
+
+
+def _read_region_text(
+    backend: OCRBackend,
+    proc,
+    region_name: str,
+    region: Region,
+) -> OCRResult:
+    max_value = _single_int_max_for_region(region_name, region)
+    if max_value is None:
+        return backend.read_text(proc, whitelist=region.whitelist, psm=region.psm)
+
+    attempts: list[OCRResult] = []
+    for psm in _digit_psm_order(region.psm):
+        result = backend.read_text(proc, whitelist="0123456789", psm=psm)
+        attempts.append(result)
+        if parse_single_int(result.text, max_value=max_value) is not None:
+            return result
+    for result in attempts:
+        if result.text.strip():
+            return result
+    return attempts[0] if attempts else OCRResult(text="", confidence=None)
+
+
+def _single_int_max_for_region(region_name: str, region: Region) -> int | None:
+    name = region_name.lower()
+    if (region.preset or "").lower() != "digits":
+        return None
+    if name in {"score_kills", "kills", "kill_score"}:
+        return None
+    if "kill" in name:
+        return 80
+    if "tower" in name:
+        return 11
+    if "dragon" in name or "objective" in name:
+        return 10
+    return None
+
+
+def _digit_psm_order(configured_psm: int) -> list[int]:
+    order: list[int] = []
+    for psm in (configured_psm, 10, 8, 7):
+        if psm not in order:
+            order.append(psm)
+    return order
+
+
+def _has_separate_kill_regions(regions: dict[str, Region]) -> bool:
+    names = {name.lower() for name in regions}
+    blue_names = {"blue_team_kills", "blue_kills"}
+    red_names = {"red_team_kills", "red_kills"}
+    return bool(names & blue_names) and bool(names & red_names)
+
+
+def _record_raw_region(
+    record: dict[str, object],
+    region_name: str,
+    raw_text: str,
+    confidence: float | None,
+) -> None:
+    record[f"raw_{region_name}"] = raw_text
+    record[f"confidence_{region_name}"] = confidence
+    record[f"{region_name}_raw_text"] = raw_text
 
 
 def _safe_debug_stem(image_path: Path) -> str:
