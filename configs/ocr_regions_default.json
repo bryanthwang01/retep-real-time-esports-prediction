@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Editable normalized OCR regions for a typical 16:9 League of Legends broadcast HUD. Coordinates are fractions of image width/height. Tune these on your own screenshots.",
+  "description": "Normalized OCR regions (0-1) for a 16:9 League broadcast HUD layout.",
   "regions": {
     "game_clock": {
       "x1": 0.483,

@@ -1,12 +1,8 @@
-# Example HUD ROI layout (pixels) for a fixed reference resolution.
-# Copy to configs/hud_rois.yaml and edit coordinates using an image editor / cv2.imshow debug.
-#
-# Coordinates are scaled if your screenshot has a different resolution.
+# Example HUD ROIs in pixels for reference_size. Scales to other image sizes by ratio.
 
 reference_size: [1920, 1080]
 
 fields:
-  # Replace x,y,w,h with real crops from YOUR overlay screenshots.
   blue_kills: {x: 860, y: 18, w: 44, h: 28, mode: digits}
   red_kills:  {x: 1018, y: 18, w: 44, h: 28, mode: digits}
   blue_towers: {x: 900, y: 18, w: 36, h: 28, mode: digits}

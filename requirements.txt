@@ -6,9 +6,12 @@ PyYAML>=6.0
 requests>=2.31
 opencv-python-headless>=4.8
 pytest>=7.0
+matplotlib>=3.8
+jupyter>=1.0
+ipykernel>=6.0
 
 # HUD OCR (needs system Tesseract installed, e.g. brew install tesseract)
 pytesseract>=0.3.10
 
-# Optional strong tabular baseline
-# lightgbm>=4.0
+# Optional: generate draft progress deck (PPTX)
+# python-pptx>=0.6.21

@@ -2,7 +2,8 @@
 """
 Collect many ranked-solo match ids from *current Challenger ladder* players on a platform.
 
-This approximates "high elo / 천상계" games: every player is Challenger, and we only pull
+This samples high-MMR ranked solo from current Challenger ladder entrants: every sampled
+player is Challenger, and we only pull
 queue-filtered match ids (default queue 420 = Ranked Solo).
 
 Notes:

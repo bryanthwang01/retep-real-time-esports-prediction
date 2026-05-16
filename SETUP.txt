@@ -57,7 +57,7 @@ RETEP starter (CS4701): code + data paths
        Windows: install from https://github.com/UB-Mannheim/tesseract/wiki and add tesseract.exe to PATH
        macOS: brew install tesseract
        Ubuntu/Debian: sudo apt-get install tesseract-ocr
-   - Tune normalized ROIs in configs/ocr_regions_default.json for your screenshot layout.
+   - Set normalized ROIs in configs/ocr_regions_default.json to match the capture layout.
    - Batch screenshots/frames:
        python scripts/run_ocr.py --input_dir data/screenshots --output data/interim/ocr_features.csv --regions configs/ocr_regions_default.json --backend tesseract
    - Save raw and preprocessed debug crops while tuning:

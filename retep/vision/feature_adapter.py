@@ -5,10 +5,9 @@ import pandas as pd
 
 def ocr_rows_to_temporal_features(df: pd.DataFrame) -> pd.DataFrame:
     """
-    Convert OCR output rows into numeric columns close to the per-minute model schema.
+    Map OCR table columns to numeric features aligned with the per-minute model schema.
 
-    This is an adapter, not a full training join. Labels such as blue_win/result still
-    need to come from manual labels or match metadata before using train_baseline.py.
+    Does not add outcome labels; outer-join match metadata (e.g. blue_win) if required.
     """
     out = pd.DataFrame()
     out["gameid"] = df.get("match_id")
