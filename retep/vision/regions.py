@@ -128,7 +128,7 @@ def _default_whitelist(name: str, mode: str, preset: str) -> str | None:
         return "0123456789:"
     if "gold" in key:
         return "0123456789.kK,"
-    if "kill" in key or "digit" in key or "count" in key or "tower" in key:
+    if "kill" in key or "digit" in key or "count" in key or "tower" in key or "grub" in key:
         return "0123456789"
     return None
 

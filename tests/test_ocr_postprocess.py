@@ -163,3 +163,33 @@ def test_temporal_ignores_rows_with_missing_clock() -> None:
     assert out.loc[1, "blue_gold_clean"] == 27000
     assert "game_clock_missing" in out.loc[1, "ocr_flags"]
     assert "blue_gold_temporal_drop" not in out.loc[1, "ocr_flags"]
+
+
+def test_postprocess_preserves_optional_objectives() -> None:
+    out = postprocess_ocr_dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "game_clock_seconds": 120,
+                    "blue_grubs": 3,
+                    "red_grubs": 1,
+                    "blue_dragons": 1,
+                    "red_dragons": 0,
+                }
+            ]
+        )
+    )
+    assert out.loc[0, "blue_grubs_clean"] == 3
+    assert out.loc[0, "red_grubs_clean"] == 1
+    assert out.loc[0, "grubs_diff_clean"] == 2
+    assert out.loc[0, "blue_dragons_clean"] == 1
+    assert out.loc[0, "red_dragons_clean"] == 0
+    assert out.loc[0, "dragons_diff_clean"] == 1
+
+
+def test_missing_objectives_do_not_break_postprocessing() -> None:
+    out = postprocess_ocr_dataframe(pd.DataFrame([{"game_clock_seconds": 120}]))
+    assert "blue_grubs_clean" in out.columns
+    assert "dragons_diff_clean" in out.columns
+    assert np.isnan(out.loc[0, "blue_grubs_clean"])
+    assert np.isnan(out.loc[0, "dragons_diff_clean"])

@@ -73,14 +73,50 @@
       "psm": 10
     },
     "red_towers": {
-      "x1": 0.640,
+      "x1": 0.595,
       "y1": 0.020,
-      "x2": 0.665,
+      "x2": 0.625,
       "y2": 0.055,
       "preset": "digits",
       "mode": "count",
       "whitelist": "0123456789",
       "psm": 10
+    },
+    "blue_grubs": {
+      "x1": 0.365,
+      "y1": 0.066,
+      "x2": 0.405,
+      "y2": 0.096,
+      "preset": "digits",
+      "mode": "count",
+      "whitelist": "0123456789",
+      "psm": 10
+    },
+    "red_grubs": {
+      "x1": 0.605,
+      "y1": 0.066,
+      "x2": 0.635,
+      "y2": 0.096,
+      "preset": "digits",
+      "mode": "count",
+      "whitelist": "0123456789",
+      "psm": 10
+    },
+    "blue_dragons_icons": {
+      "x1": 0.415,
+      "y1": 0.066,
+      "x2": 0.485,
+      "y2": 0.096,
+      "preset": "icons",
+      "mode": "icons"
+    },
+    "red_dragons_icons": {
+      "x1": 0.515,
+      "y1": 0.066,
+      "x2": 0.585,
+      "y2": 0.096,
+      "preset": "icons",
+      "mode": "icons"
     }
   }
 }

@@ -19,6 +19,7 @@ def preprocess_for_ocr(crop_bgr: np.ndarray, preset: str = "default") -> np.ndar
     - clock: grayscale, larger upscale, mild contrast; avoids harsh thresholding.
     - digits: thresholding for small scoreboard numbers.
     - gold: grayscale/upscale/mild contrast, no thresholding by default.
+    - icons: mild contrast crop used by experimental objective icon counting.
     - default: contrast-enhanced grayscale.
     """
     if crop_bgr.size == 0:
@@ -26,7 +27,7 @@ def preprocess_for_ocr(crop_bgr: np.ndarray, preset: str = "default") -> np.ndar
 
     preset = (preset or "default").lower()
     gray = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY)
-    factor = 4.0 if preset == "clock" else 3.0 if preset in {"digits", "gold"} else 2.0
+    factor = 4.0 if preset == "clock" else 3.0 if preset in {"digits", "gold", "icons"} else 2.0
     gray = _upscale(gray, factor=factor)
     gray = _contrast(gray)
 
@@ -40,6 +41,8 @@ def preprocess_for_ocr(crop_bgr: np.ndarray, preset: str = "default") -> np.ndar
     if preset == "gold":
         gray = cv2.bilateralFilter(gray, 3, 20, 20)
         return _sharpen(gray)
+    if preset == "icons":
+        return _contrast(cv2.medianBlur(gray, 3))
     if preset == "threshold":
         _, thr = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
         return thr

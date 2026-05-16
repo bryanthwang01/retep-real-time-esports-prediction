@@ -6,6 +6,7 @@ import re
 from typing import Iterable
 
 import cv2
+import numpy as np
 
 from retep.vision.backends import OCRBackend, OCRResult, create_backend
 from retep.vision.parsers import (
@@ -74,6 +75,10 @@ def extract_image(
                 save_debug_crop(save_debug_crops / debug_stem / f"{name}_raw.png", crop)
                 save_debug_crop(save_debug_crops / debug_stem / f"{name}_proc.png", proc)
 
+            if (region.preset or "").lower() == "icons":
+                _apply_icon_region(record, name, proc)
+                continue
+
             result = _read_region_text(backend, proc, name, region)
             _record_raw_region(record, name, result.text, result.confidence)
             if name.lower() in {"score_kills", "kills", "kill_score"} and has_separate_kill_regions:
@@ -105,6 +110,8 @@ def _base_record(image_path: Path) -> dict[str, object]:
         "red_towers": None,
         "blue_dragons": None,
         "red_dragons": None,
+        "blue_grubs": None,
+        "red_grubs": None,
         "game_clock_confidence": None,
         "blue_team_kills_confidence": None,
         "red_team_kills_confidence": None,
@@ -116,6 +123,14 @@ def _base_record(image_path: Path) -> dict[str, object]:
         "red_towers_confidence": None,
         "blue_dragons_confidence": None,
         "red_dragons_confidence": None,
+        "blue_grubs_confidence": None,
+        "red_grubs_confidence": None,
+        "blue_grubs_raw_text": "",
+        "red_grubs_raw_text": "",
+        "blue_dragons_method": "",
+        "red_dragons_method": "",
+        "blue_dragons_debug_value": "",
+        "red_dragons_debug_value": "",
         "parse_status": "pending",
         "error": "",
     }
@@ -169,6 +184,12 @@ def _apply_parsed_region(
     elif name in {"red_dragons", "red_objectives"}:
         record["red_dragons"] = parsed if isinstance(parsed, int) else parse_int_count(raw_text, max_value=10)
         record["red_dragons_confidence"] = confidence
+    elif name == "blue_grubs":
+        record["blue_grubs"] = parsed if isinstance(parsed, int) else parse_single_int(raw_text, max_value=6)
+        record["blue_grubs_confidence"] = confidence
+    elif name == "red_grubs":
+        record["red_grubs"] = parsed if isinstance(parsed, int) else parse_single_int(raw_text, max_value=6)
+        record["red_grubs_confidence"] = confidence
 
 
 def infer_match_id(image_path: Path) -> str | None:
@@ -246,6 +267,8 @@ def _single_int_max_for_region(region_name: str, region: Region) -> int | None:
         return 80
     if "tower" in name:
         return 11
+    if "grub" in name:
+        return 6
     if "dragon" in name or "objective" in name:
         return 10
     return None
@@ -275,6 +298,43 @@ def _record_raw_region(
     record[f"raw_{region_name}"] = raw_text
     record[f"confidence_{region_name}"] = confidence
     record[f"{region_name}_raw_text"] = raw_text
+
+
+def _apply_icon_region(record: dict[str, object], region_name: str, proc) -> None:
+    count, confidence, debug = _estimate_icon_count(proc)
+    name = region_name.lower()
+    side = "blue" if name.startswith("blue_") else "red" if name.startswith("red_") else None
+    if side is None or "dragon" not in name:
+        return
+    record[f"{side}_dragons"] = count
+    record[f"{side}_dragons_confidence"] = confidence
+    record[f"{side}_dragons_method"] = "experimental_blob_count"
+    record[f"{side}_dragons_debug_value"] = debug
+    record[f"{side}_dragons_raw_text"] = debug
+
+
+def _estimate_icon_count(proc) -> tuple[int | None, float | None, str]:
+    if proc is None or getattr(proc, "size", 0) == 0:
+        return None, None, "empty_crop"
+    gray = proc if len(proc.shape) == 2 else cv2.cvtColor(proc, cv2.COLOR_BGR2GRAY)
+    _, mask = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    if np.count_nonzero(mask) > mask.size / 2:
+        mask = cv2.bitwise_not(mask)
+    kernel = np.ones((3, 3), dtype=np.uint8)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
+    num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    areas = []
+    for label in range(1, num_labels):
+        area = int(stats[label, cv2.CC_STAT_AREA])
+        width = int(stats[label, cv2.CC_STAT_WIDTH])
+        height = int(stats[label, cv2.CC_STAT_HEIGHT])
+        if area >= 20 and width >= 3 and height >= 3:
+            areas.append(area)
+    count = len(areas)
+    if 0 <= count <= 4:
+        confidence = min(1.0, count / 4.0 + 0.25) if count else 0.25
+        return count, confidence, f"blob_count={count};areas={areas}"
+    return None, 0.0, f"uncertain_blob_count={count};areas={areas}"
 
 
 def _safe_debug_stem(image_path: Path) -> str:

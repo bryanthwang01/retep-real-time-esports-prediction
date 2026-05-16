@@ -77,6 +77,12 @@ def test_parse_single_int() -> None:
     assert parse_single_int("") is None
 
 
+def test_parse_single_int_objective_range() -> None:
+    assert parse_single_int("3", max_value=6) == 3
+    assert parse_single_int("0", max_value=6) == 0
+    assert parse_single_int("9", max_value=6) is None
+
+
 def test_parse_kill_score_dash() -> None:
     assert parse_kill_score("5 - 8") == (5, 8)
 

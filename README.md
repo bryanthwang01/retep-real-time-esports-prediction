@@ -91,6 +91,8 @@ python scripts/build_ocr_features.py \
 
 The feature builder preserves raw OCR columns and appends cleaned fields such as `game_clock_seconds_clean`, `blue_gold_clean`, `red_gold_clean`, `blue_team_kills_clean`, `red_team_kills_clean`, `gold_diff_clean`, `kill_diff_clean`, missingness indicators, `ocr_flags`, and `ocr_quality_score`. Temporal consistency is useful for same-match frame sequences because team gold and kills should be nondecreasing, but it should not be applied globally to mixed matches.
 
+Objective extraction is experimental. Void grub/objective numeric counts can be read with small digit OCR into optional columns such as `blue_grubs_clean`, `red_grubs_clean`, and `grubs_diff_clean`. Dragon counts are icon-based and less reliable than clock, gold, and kills; their optional `blue_dragons_clean`, `red_dragons_clean`, and `dragons_diff_clean` fields should be treated as debugging features until validated.
+
 ### 4. Train Optional Static OCR Baseline
 
 ```bash
@@ -109,7 +111,7 @@ Edit `configs/ocr_regions_default.json`. Region coordinates are normalized fract
 "game_clock": {"x1": 0.483, "y1": 0.047, "x2": 0.517, "y2": 0.075}
 ```
 
-This makes the same config scale across 720p, 1080p, and similar 16:9 captures, but broadcast overlays vary. The currently validated fields are mainly game clock, blue/red gold, and blue/red kills. Towers, objectives, and dragons are experimental and should not be required for baseline training yet.
+This makes the same config scale across 720p, 1080p, and similar 16:9 captures, but broadcast overlays vary. The currently validated core fields are game clock, blue/red gold, and blue/red kills. Towers, grubs/objectives, and dragon icons are experimental and should not be required for baseline training yet.
 
 Save debug crops while tuning:
 

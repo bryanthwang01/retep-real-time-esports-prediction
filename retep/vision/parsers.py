@@ -104,6 +104,8 @@ def parse_field(region_name: str, text: str | None) -> int | tuple[int, int] | N
         return parse_gold(text)
     if "tower" in name:
         return parse_int_count(text, max_value=11)
+    if "grub" in name:
+        return parse_int_count(text, max_value=6)
     if "dragon" in name or "objective" in name:
         return parse_int_count(text, max_value=10)
     if "kill" in name:

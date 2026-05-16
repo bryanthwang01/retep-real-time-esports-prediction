@@ -32,6 +32,12 @@ STATIC_OCR_FEATURE_COLUMNS = [
     "blue_kills_missing",
     "red_kills_missing",
     "ocr_quality_score",
+    "blue_grubs_clean",
+    "red_grubs_clean",
+    "grubs_diff_clean",
+    "blue_dragons_clean",
+    "red_dragons_clean",
+    "dragons_diff_clean",
 ]
 
 
@@ -81,6 +87,10 @@ def postprocess_ocr_row(row: pd.Series | dict[str, Any]) -> dict[str, Any]:
     red_gold = _clean_gold(raw.get("red_gold"), clock, "red_gold", flags)
     blue_kills = _clean_kills(raw.get("blue_team_kills"), clock, "blue_team_kills", flags)
     red_kills = _clean_kills(raw.get("red_team_kills"), clock, "red_team_kills", flags)
+    blue_grubs = _clean_optional_count(raw.get("blue_grubs"), max_value=6)
+    red_grubs = _clean_optional_count(raw.get("red_grubs"), max_value=6)
+    blue_dragons = _clean_optional_count(raw.get("blue_dragons"), max_value=4)
+    red_dragons = _clean_optional_count(raw.get("red_dragons"), max_value=4)
 
     out: dict[str, Any] = {
         "game_clock_seconds_clean": clock,
@@ -89,6 +99,10 @@ def postprocess_ocr_row(row: pd.Series | dict[str, Any]) -> dict[str, Any]:
         "red_gold_clean": red_gold,
         "blue_team_kills_clean": blue_kills,
         "red_team_kills_clean": red_kills,
+        "blue_grubs_clean": blue_grubs,
+        "red_grubs_clean": red_grubs,
+        "blue_dragons_clean": blue_dragons,
+        "red_dragons_clean": red_dragons,
         "blue_gold_missing": int(np.isnan(blue_gold)),
         "red_gold_missing": int(np.isnan(red_gold)),
         "blue_kills_missing": int(np.isnan(blue_kills)),
@@ -101,6 +115,8 @@ def postprocess_ocr_row(row: pd.Series | dict[str, Any]) -> dict[str, Any]:
     out["total_kills_clean"] = _sum2(blue_kills, red_kills)
     out["blue_gold_per_min"] = _per_min(blue_gold, game_minute)
     out["red_gold_per_min"] = _per_min(red_gold, game_minute)
+    out["grubs_diff_clean"] = _diff(blue_grubs, red_grubs)
+    out["dragons_diff_clean"] = _diff(blue_dragons, red_dragons)
 
     missing_count = sum(int(np.isnan(out[field])) for field in CORE_CLEAN_FIELDS)
     suspicious_flags = [flag for flag in flags if not flag.endswith("_missing")]
@@ -163,6 +179,15 @@ def _clean_kills(value: Any, clock: float, side: str, flags: list[str]) -> float
             flags.append(f"{side}_midgame_kill_implausible")
             return np.nan
     return kills
+
+
+def _clean_optional_count(value: Any, *, max_value: int) -> float:
+    count = _to_float(value)
+    if np.isnan(count):
+        return np.nan
+    if count < 0 or count > max_value:
+        return np.nan
+    return count
 
 
 def _to_float(value: Any) -> float:
@@ -311,6 +336,8 @@ def _recompute_postprocess_columns(df: pd.DataFrame) -> pd.DataFrame:
     out["kill_diff_clean"] = _numeric_col(out, "blue_team_kills_clean") - _numeric_col(out, "red_team_kills_clean")
     out["total_gold_clean"] = _numeric_col(out, "blue_gold_clean") + _numeric_col(out, "red_gold_clean")
     out["total_kills_clean"] = _numeric_col(out, "blue_team_kills_clean") + _numeric_col(out, "red_team_kills_clean")
+    out["grubs_diff_clean"] = _numeric_col(out, "blue_grubs_clean") - _numeric_col(out, "red_grubs_clean")
+    out["dragons_diff_clean"] = _numeric_col(out, "blue_dragons_clean") - _numeric_col(out, "red_dragons_clean")
 
     minute = _numeric_col(out, "game_minute").clip(lower=1e-6)
     out["blue_gold_per_min"] = _numeric_col(out, "blue_gold_clean") / minute
